@@ -1,0 +1,48 @@
+// Programa de prueba 3 — switch, arreglos, constantes reales y hex
+program prueba_avanzada
+{
+    int nums[5];
+    int i, opcion;
+    float pi;
+    int mascara;
+
+    pi     = 3.14E0;
+    mascara = 0xFF;
+
+    // Llenar arreglo
+    for(i = 0 ; i < 5 ; i = i + 1)
+    {
+        nums[i] = i * i;
+    }
+
+    // Imprimir arreglo
+    for(i = 0 ; i < 5 ; i = i + 1)
+    {
+        printf(nums[i]);
+    }
+
+    opcion = 2;
+    switch(opcion)
+    {
+        case 1:
+            printf("Opcion uno");
+        case 2:
+            printf("Opcion dos");
+        case 3:
+            printf("Opcion tres");
+        default:
+            printf("Opcion desconocida");
+    }
+
+    // Operadores logicos
+    if(i > 0 && pi > 3.0E0)
+    {
+        printf("Condicion verdadera");
+    }
+
+    // Constantes hexadecimales
+    if(mascara == 0xFF)
+    {
+        printf("Mascara de 8 bits activa");
+    }
+}

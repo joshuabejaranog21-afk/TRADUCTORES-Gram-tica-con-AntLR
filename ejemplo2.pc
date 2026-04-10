@@ -1,0 +1,35 @@
+// Programa de prueba 2 — operaciones aritméticas y E/S
+program calculadora
+{
+    int a, b, resultado;
+    float promedio;
+
+    // Leer dos enteros
+    input(a, b);
+
+    resultado = a + b;
+    printf("Suma: ");
+    printf(resultado);
+
+    resultado = a - b;
+    printf("Resta: ");
+    printf(resultado);
+
+    resultado = a * b;
+    printf("Multiplicacion: ");
+    printf(resultado);
+
+    if(b != 0)
+    {
+        resultado = a / b;
+        printf("Division entera: ");
+        printf(resultado);
+        resultado = a % b;
+        printf("Modulo: ");
+        printf(resultado);
+    }
+
+    promedio = (a + b) / 2;
+    printf("Promedio: ");
+    printf(promedio);
+}

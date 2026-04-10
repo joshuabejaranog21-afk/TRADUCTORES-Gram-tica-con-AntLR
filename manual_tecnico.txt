@@ -1,0 +1,209 @@
+════════════════════════════════════════════════════════════════
+  MANUAL TÉCNICO — COMPILADOR PSEUDO-C
+  Alumno: Joshua Bejarano
+════════════════════════════════════════════════════════════════
+
+
+1. INFORMACIÓN GENERAL
+───────────────────────
+  Nombre del proyecto : Compilador / Analizador PseudoC
+  Lenguaje            : Python 3.12
+  Archivo principal   : compilador.py
+  Archivos de prueba  : ejemplo1.pc  ejemplo2.pc  ejemplo3.pc
+  Sistema operativo   : Windows 10 / 11
+  Herramientas        : VS Code, Python 3.12 (miniconda)
+
+
+2. ARQUITECTURA DEL COMPILADOR
+────────────────────────────────
+  El compilador sigue el modelo clásico de fases:
+
+    Código fuente (.pc)
+         │
+         ▼
+    ┌──────────────┐
+    │  Analizador  │  Clase: Lexer
+    │    Léxico    │  Genera lista de Token
+    └──────┬───────┘
+           │
+           ▼
+    ┌──────────────┐
+    │  Analizador  │  Clase: Parser
+    │  Sintáctico  │  Genera árbol AST
+    └──────┬───────┘
+           │
+           ▼
+    ┌──────────────┐
+    │  Analizador  │  Clase: SemanticAnalyzer
+    │  Semántico   │  Usa: SymbolTable, TYPE_TABLES
+    └──────┬───────┘
+           │
+           ▼
+    ┌──────────────┐
+    │  Generador   │  Clase: CodeGen
+    │  de Código   │  Genera lista de Quad (cuádruplos)
+    └──────┬───────┘
+           │
+           ▼
+    ┌──────────────┐
+    │  Intérprete  │  Clase: Interpreter
+    │  (ejecución) │  Ejecuta el AST directamente
+    └──────────────┘
+
+
+3. DESCRIPCIÓN DE CLASES Y FUNCIONES PRINCIPALES
+──────────────────────────────────────────────────
+
+  ── Clase Token ──────────────────────────────────────────────
+  Representa un componente léxico.
+  Atributos: type (nombre del token), value (lexema),
+             line (línea del fuente), code (código interno).
+
+  ── Clase Lexer ──────────────────────────────────────────────
+  Realiza el análisis léxico carácter por carácter.
+
+  tokenize()
+    Método principal. Recorre el código fuente completo y
+    produce la lista de tokens. Llama a los submétodos según
+    el carácter actual.
+
+  _read_identifier()
+    Lee letras/dígitos/_  y consulta el diccionario RESERVED
+    para distinguir palabras reservadas de identificadores.
+    Limita la longitud a 80 caracteres.
+
+  _read_number()
+    Detecta constantes enteras, hexadecimales (prefijo 0x)
+    y reales (fracción . y exponente E).
+
+  _read_string()
+    Lee caracteres entre comillas dobles. Reporta error si
+    la cadena no se cierra en la misma línea.
+
+  _skip_block_comment()
+    Maneja comentarios /* */ con soporte de anidamiento
+    llevando un contador de profundidad (depth).
+
+  ── Clase Parser ─────────────────────────────────────────────
+  Analizador sintáctico por descenso recursivo predictivo.
+
+  parse()
+    Punto de entrada. Llama a _parse_program() y verifica EOF.
+
+  _parse_program()
+    Regla:  program id BLOQUE
+
+  _parse_block()
+    Regla:  { ORDEN* }
+
+  _parse_orden()
+    Distribuye al método correcto según el token actual:
+    declaraciones, asignaciones, if, while, do, for, switch,
+    print, input, return.
+
+  _parse_expr() / _parse_e1() … _parse_op()
+    Implementan la jerarquía de precedencia de operadores
+    siguiendo los diagramas sintácticos del enunciado.
+
+  _expect(type_)
+    Verifica que el token actual sea del tipo esperado;
+    si no, lanza ParseError con número de línea.
+
+  ── Clases del AST ───────────────────────────────────────────
+  Cada nodo del árbol es una clase Python simple (dataclass
+  informal):
+    ProgramNode, BlockNode, DeclVarNode, AssignNode,
+    IfNode, WhileNode, DoWhileNode, ForNode, SwitchNode,
+    PrintNode, InputNode, ReturnNode,
+    BinOpNode, UnOpNode, VarNode, ConstNode.
+
+  ── Clase SymbolTable ────────────────────────────────────────
+  Tabla de símbolos basada en diccionario.
+
+  declare(name, tipo, is_array, size)
+    Registra una nueva variable con su tipo y dimensión.
+
+  lookup(name)
+    Busca una variable; retorna None si no existe.
+
+  ── Clase SemanticAnalyzer ───────────────────────────────────
+  Recorre el AST verificando reglas semánticas.
+
+  analyze(node)
+    Punto de entrada. Inicia la verificación desde la raíz.
+
+  _check(node)
+    Despacha al método correcto según el tipo de nodo.
+
+  _type_of(node) → str
+    Infiere el tipo ('int', 'float', 'char', 'string') de
+    una expresión. Consulta TYPE_TABLES para operaciones
+    binarias y reporta error si la combinación no es válida.
+
+  _resolve_type(op, lt, rt)
+    Busca en la tabla de tipos correspondiente al operador
+    y retorna el tipo resultante o registra un error.
+
+  ── Clase CodeGen ────────────────────────────────────────────
+  Genera cuádruplos recorriendo el AST.
+
+  generate(node)
+    Punto de entrada.
+
+  _eval(node) → str
+    Evalúa una expresión y retorna el nombre del temporal
+    donde queda el resultado (tN) o el nombre de la variable.
+
+  _new_temp() / _new_label()
+    Generan temporales (t1, t2, …) y etiquetas (L1, L2, …)
+    únicos e incrementales.
+
+  _emit(op, a1, a2, res)
+    Agrega un cuádruplo a la lista.
+
+  ── Clase Interpreter ────────────────────────────────────────
+  Intérprete de árbol (tree-walk). Ejecuta el programa
+  directamente sobre el AST sin compilar a código máquina.
+
+  run(node)
+    Punto de entrada. Ejecuta el programa y captura _Return.
+
+  _exec(node)
+    Ejecuta una sentencia del AST actualizando self.env
+    (diccionario nombre→valor de las variables en memoria).
+
+  _eval(node) → valor Python
+    Evalúa una expresión y retorna su valor numérico o cadena.
+
+  ── Clase ASTPrinter ─────────────────────────────────────────
+  Imprime el árbol sintáctico en formato de texto con ramas.
+
+  build(node, prefix, is_last) → list[str]
+    Genera recursivamente las líneas del árbol usando
+    conectores +-- y `-- para las ramas.
+
+
+4. VENTAJAS DEL SISTEMA
+────────────────────────
+  - Implementación completa en un solo archivo fuente.
+  - No requiere librerías externas, solo Python estándar.
+  - Comentarios anidados /* */ soportados correctamente.
+  - El árbol AST es independiente de las fases posteriores,
+    lo que facilita agregar nuevas fases (optimización, etc.).
+  - Los errores incluyen número de línea para fácil depuración.
+  - El intérprete permite probar programas sin compilar.
+  - Tabla de tipos parametrizada: agregar un nuevo operador
+    solo requiere agregar una entrada en TYPE_TABLES.
+
+
+5. LIMITACIONES
+────────────────
+  - No soporta funciones definidas por el usuario (solo
+    printf/scanf como palabras reservadas).
+  - No soporta apuntadores ni estructuras (struct).
+  - Los arreglos son unidimensionales únicamente.
+  - No genera código ejecutable nativo (solo interpreta).
+  - No soporta el tipo void ni el manejo de archivos.
+  - El módulo (%) solo opera sobre enteros; no sobre flotantes.
+  - Las cadenas no admiten caracteres de escape (\n, \t, etc.).
+  - No implementa optimización de código intermedio.

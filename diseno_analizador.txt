@@ -1,0 +1,241 @@
+════════════════════════════════════════════════════════════════
+  DISEÑO DEL ANALIZADOR — COMPILADOR PSEUDO-C
+  Alumno: Joshua Bejarano
+════════════════════════════════════════════════════════════════
+
+
+1. DESCRIPCIÓN DEL LENGUAJE
+───────────────────────────
+PseudoC es un subconjunto del lenguaje C. Conserva la misma
+semántica que C en las construcciones que soporta. El analizador
+implementado cubre las fases de: análisis léxico, análisis
+sintáctico, análisis semántico y generación de código intermedio,
+además de un intérprete para ejecutar los programas fuente.
+
+
+2. METODOLOGÍA UTILIZADA
+─────────────────────────
+  - Análisis léxico:     Autómata finito determinista (AFD)
+                         implementado manualmente (sin generadores).
+  - Análisis sintáctico: Descenso recursivo predictivo (LL).
+  - Análisis semántico:  Recorrido del árbol con tabla de símbolos
+                         y tabla de tipos por operación.
+  - Código intermedio:   Cuádruplos (op, arg1, arg2, resultado).
+  - Ejecución:           Intérprete de árbol (tree-walk interpreter).
+
+
+3. LISTA DE COMPONENTES LÉXICOS Y TOKENS ASIGNADOS
+────────────────────────────────────────────────────
+
+  ┌──────────────────────┬──────────────┬───────┐
+  │ COMPONENTE           │ TOKEN        │ CÓD.  │
+  ├──────────────────────┼──────────────┼───────┤
+  │ program              │ PROGRAM      │   1   │
+  │ char                 │ CHAR         │   2   │
+  │ int                  │ INT          │   3   │
+  │ float                │ FLOAT        │   4   │
+  │ if                   │ IF           │   5   │
+  │ else                 │ ELSE         │   6   │
+  │ for                  │ FOR          │   7   │
+  │ while                │ WHILE        │   8   │
+  │ do                   │ DO           │   9   │
+  │ return               │ RETURN       │  10   │
+  │ switch               │ SWITCH       │  11   │
+  │ case                 │ CASE         │  12   │
+  │ default              │ DEFAULT      │  13   │
+  │ printf / print       │ PRINT        │  14   │
+  │ scanf  / input       │ INPUT        │  15   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ Identificador        │ ID           │  20   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ Constante entera     │ INT_CONST    │  30   │
+  │ Constante hexadec.   │ HEX_CONST    │  31   │
+  │ Constante real       │ REAL_CONST   │  32   │
+  │ Cadena (string)      │ STRING       │  33   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ +                    │ PLUS         │  40   │
+  │ -                    │ MINUS        │  41   │
+  │ *                    │ TIMES        │  42   │
+  │ /                    │ DIVIDE       │  43   │
+  │ %                    │ MOD          │  44   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ ==                   │ EQ           │  50   │
+  │ !=                   │ NEQ          │  51   │
+  │ <                    │ LT           │  52   │
+  │ <=                   │ LE           │  53   │
+  │ >=                   │ GE           │  54   │
+  │ >                    │ GT           │  55   │
+  │ ||                   │ OR           │  60   │
+  │ &&                   │ AND          │  61   │
+  │ !                    │ NOT          │  62   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ =                    │ ASSIGN       │  70   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ (                    │ LPAREN       │  80   │
+  │ )                    │ RPAREN       │  81   │
+  │ [                    │ LBRACKET     │  82   │
+  │ ]                    │ RBRACKET     │  83   │
+  │ {                    │ LBRACE       │  84   │
+  │ }                    │ RBRACE       │  85   │
+  │ ;                    │ SEMICOLON    │  86   │
+  │ ,                    │ COMMA        │  87   │
+  │ :                    │ COLON        │  88   │
+  ├──────────────────────┼──────────────┼───────┤
+  │ Fin de archivo       │ EOF          │  99   │
+  └──────────────────────┴──────────────┴───────┘
+
+
+4. CONVENCIONES LÉXICAS
+────────────────────────
+
+  4.1 Identificadores
+      Letra seguida de letras, dígitos o '_'. Longitud máxima: 80.
+      Patrón:   [a-zA-Z_][a-zA-Z0-9_]{0,79}
+      Ejemplos: Var1   contador   mi_variable
+
+  4.2 Constantes enteras
+      Uno o más dígitos decimales.
+      Patrón:   [0-9]+
+      Ejemplos: 0   42   1187693
+
+  4.3 Constantes hexadecimales
+      Prefijo 0x seguido de dígitos hex.
+      Patrón:   0x[0-9a-fA-F]+
+      Ejemplos: 0xFF   0x4556ABCD
+
+  4.4 Constantes reales
+      Parte entera + fracción opcional + exponente opcional.
+      Patrón:   [0-9]+(.[0-9]+)?([Ee][+-]?[0-9]+)?
+      Ejemplos: 1.2   3.14E0   2.4E+2   5E-3
+
+  4.5 Cadenas
+      Delimitadas por comillas dobles, en una sola línea.
+      Ejemplo:  "Hola mundo"
+
+  4.6 Comentarios
+      Bloque (anidables): /* ... /* ... */ ... */
+      Línea:              // texto hasta fin de línea
+
+
+5. GRAMÁTICA DEL LENGUAJE (BNF simplificado)
+─────────────────────────────────────────────
+
+  INICIO       → program id BLOQUE
+  BLOQUE       → { ORDEN* }
+  ORDEN        → DEC_VAR
+               | variable = E ;
+               | return [E] ;
+               | BLOQUE
+               | BLOQUE_IF
+               | BLOQUE_WHILE
+               | BLOQUE_DO
+               | BLOQUE_FOR
+               | BLOQUE_SWITCH
+               | IN
+               | OUT
+
+  DEC_VAR      → TIPO id([CONS])? (, id([CONS])?)* ;
+  TIPO         → int | float | char
+  variable     → id | id[CONS]
+
+  BLOQUE_IF    → if ( E ) ORDEN [else ORDEN]
+  BLOQUE_WHILE → while ( E ) ORDEN
+  BLOQUE_DO    → do ORDEN while ( E ) ;
+  BLOQUE_FOR   → for ( id = E ; E ; id = E ) ORDEN
+  BLOQUE_SWITCH→ switch ( E ) { (case E : | default :) ORDEN* }
+
+  OUT          → print ( E (, E)* ) ;
+  IN           → input ( variable (, variable)* ) ;
+
+  E            → e1 ( || e1 )*
+  e1           → e2 ( && e2 )*
+  e2           → ! e3 | e3
+  e3           → e4 [ relop e4 ]
+  e4           → e5 ( (+|-) e5 )*
+  e5           → e6 ( (*|/|%) e6 )*
+  e6           → (+|-) OP | OP
+  OP           → id[E] | CONS | ( E )
+  CONS         → INT_CONST | HEX_CONST | REAL_CONST | STRING
+
+
+6. TABLA DE TIPOS POR OPERACIÓN
+─────────────────────────────────
+
+  Operadores aritméticos (+, -, *, /):
+  ┌────────┬───────┬───────┬───────┐
+  │Izq\Der │  int  │ float │ char  │
+  ├────────┼───────┼───────┼───────┤
+  │  int   │  int  │ float │  int  │
+  │  float │ float │ float │ ERROR │
+  │  char  │  int  │ ERROR │  int  │
+  └────────┴───────┴───────┴───────┘
+
+  Módulo (%):
+  ┌────────┬───────┬───────┬───────┐
+  │Izq\Der │  int  │ float │ char  │
+  ├────────┼───────┼───────┼───────┤
+  │  int   │  int  │ ERROR │  int  │
+  │  float │ ERROR │ ERROR │ ERROR │
+  │  char  │  int  │ ERROR │ ERROR │
+  └────────┴───────┴───────┴───────┘
+
+  Relacionales (==, !=, <, <=, >, >=)  → resultado siempre int:
+  ┌────────┬───────┬───────┬───────┐
+  │Izq\Der │  int  │ float │ char  │
+  ├────────┼───────┼───────┼───────┤
+  │  int   │  int  │  int  │  int  │
+  │  float │  int  │  int  │ ERROR │
+  │  char  │  int  │ ERROR │  int  │
+  └────────┴───────┴───────┴───────┘
+
+  Lógicos (||, &&)  → resultado siempre int:
+  ┌────────┬───────┬───────┬───────┐
+  │Izq\Der │  int  │ float │ char  │
+  ├────────┼───────┼───────┼───────┤
+  │  int   │  int  │  int  │  int  │
+  │  float │  int  │  int  │ ERROR │
+  │  char  │  int  │ ERROR │ ERROR │
+  └────────┴───────┴───────┴───────┘
+
+
+7. VERIFICACIONES SEMÁNTICAS IMPLEMENTADAS
+───────────────────────────────────────────
+  - Variable declarada antes de usarse
+  - No redeclaración de variables
+  - Compatibilidad de tipos en asignaciones
+  - Advertencia de pérdida de precisión (float → int)
+  - Índice de arreglo debe ser de tipo entero
+  - No indexar variable que no es arreglo
+  - Condiciones de if/while/for/do no pueden ser string
+  - Operadores aplicados a tipos compatibles
+
+
+8. ESTRUCTURA DEL CÓDIGO INTERMEDIO (CUÁDRUPLOS)
+──────────────────────────────────────────────────
+  Formato: (OP, ARG1, ARG2, RESULTADO)
+
+  Operaciones generadas:
+  ┌──────────────┬──────────────────────────────────────────┐
+  │ Operación    │ Significado                              │
+  ├──────────────┼──────────────────────────────────────────┤
+  │ PROG         │ Inicio del programa                      │
+  │ END          │ Fin del programa                         │
+  │ DECL         │ Declaración de variable                  │
+  │ DECL_ARR     │ Declaración de arreglo                   │
+  │ ASGN         │ Asignación  (resultado = arg1)           │
+  │ ASGN_IDX     │ Asignación a arreglo con índice          │
+  │ ADD/SUB      │ Suma / Resta                             │
+  │ MUL/DIV/MOD  │ Multiplicación / División / Módulo       │
+  │ EQ/NEQ       │ Igual / Diferente                        │
+  │ LT/LE/GT/GE  │ Comparaciones relacionales               │
+  │ AND/OR/NOT   │ Operadores lógicos                       │
+  │ NEG          │ Negación unaria                          │
+  │ IDX          │ Acceso a elemento de arreglo             │
+  │ JMP          │ Salto incondicional                      │
+  │ JMPT         │ Salto si verdadero                       │
+  │ JMPF         │ Salto si falso                           │
+  │ LABEL        │ Etiqueta de salto                        │
+  │ PRINT        │ Instrucción de salida                    │
+  │ INPUT        │ Instrucción de entrada                   │
+  │ RET          │ Retorno de función                       │
+  └──────────────┴──────────────────────────────────────────┘

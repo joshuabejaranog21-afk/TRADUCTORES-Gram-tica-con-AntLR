@@ -1,0 +1,210 @@
+════════════════════════════════════════════════════════════════
+  MANUAL DE USUARIO — COMPILADOR PSEUDO-C
+  Alumno: Joshua Bejarano
+════════════════════════════════════════════════════════════════
+
+
+1. REQUISITOS PREVIOS
+──────────────────────
+  - Python 3.10 o superior instalado.
+  - Sistema operativo: Windows 10 / 11.
+  - Tener el archivo compilador.py en cualquier carpeta.
+
+
+2. CÓMO EJECUTAR EL PROGRAMA
+──────────────────────────────
+  Abrir una terminal (cmd o PowerShell) en la carpeta donde
+  se encuentra compilador.py y ejecutar:
+
+    python -X utf8 compilador.py <ruta_del_archivo.pc>
+
+  Ejemplo:
+    python -X utf8 compilador.py ejemplo1.pc
+
+  Si no se proporciona el archivo como argumento, el programa
+  lo solicitará:
+
+    Ruta del archivo fuente: ejemplo1.pc
+
+  NOTA: La opción -X utf8 es necesaria en Windows para que
+  los caracteres especiales se muestren correctamente.
+
+
+3. ENTRADAS DEL PROGRAMA
+──────────────────────────
+  El programa recibe como entrada un archivo de texto con
+  extensión .pc que contenga código en lenguaje PseudoC.
+
+  El lenguaje acepta:
+    - Palabras reservadas : program, int, float, char,
+                            if, else, for, while, do, return,
+                            switch, case, default, printf, scanf
+    - Identificadores     : nombres de variables (máx. 80 chars)
+    - Constantes enteras  : 0  42  1187693
+    - Constantes hex      : 0xFF  0x4556ABCD
+    - Constantes reales   : 1.2  3.14E0  2.4E+2  5E-3
+    - Cadenas             : "Hola mundo"
+    - Operadores          : + - * / %  == != < <= > >=  || && !
+    - Delimitadores       : ( ) [ ] { } ; ,
+    - Asignación          : =
+    - Comentarios         : /* bloque */  y  // línea
+
+  Estructura mínima de un programa:
+
+    program nombre_del_programa
+    {
+        /* instrucciones */
+    }
+
+
+4. MENÚ DE OPCIONES
+────────────────────
+  Una vez analizado el archivo, aparece el menú principal:
+
+  ╔══════════════════════════════════════════════╗
+  ║       COMPILADOR PSEUDO-C — MENÚ PRINCIPAL   ║
+  ╠══════════════════════════════════════════════╣
+  ║  1. Lista de Identificadores                 ║
+  ║  2. Lista de Constantes Enteras              ║
+  ║  3. Lista de Constantes Reales               ║
+  ║  4. Lista de Cadenas                         ║
+  ║  5. Lista de Operadores Aritméticos          ║
+  ║  6. Lista de Operadores Lógicos/Relacionales ║
+  ║  7. Lista de Palabras Reservadas             ║
+  ║  8. Lista de Delimitadores                   ║
+  ║  9. Lista de TODOS los componentes léxicos   ║
+  ║ 10. Mostrar Árbol Sintáctico (AST)           ║
+  ║ 11. Mostrar Análisis Semántico               ║
+  ║ 12. Mostrar Código Intermedio (Cuádruplos)   ║
+  ║ 13. Ejecutar el programa                     ║
+  ║ 14. Salir                                    ║
+  ╚══════════════════════════════════════════════╝
+
+  Descripción de cada opción:
+
+  1 - 8  Muestran listas clasificadas de los componentes
+         léxicos encontrados en el archivo fuente.
+
+  9      Muestra una tabla con TODOS los tokens: tipo,
+         código interno, lexema y número de línea.
+
+  10     Muestra el Árbol Sintáctico (AST) generado por el
+         analizador sintáctico, con ramas y niveles de
+         indentación para visualizar la estructura del programa.
+
+  11     Muestra el análisis semántico completo:
+           - Tabla de tipos por operación (qué tipo resulta
+             de operar int con float, char con int, etc.)
+           - Tabla de símbolos (variables declaradas con
+             su tipo, si es arreglo y su tamaño)
+           - Errores semánticos encontrados (si los hay)
+
+  12     Muestra los cuádruplos (código intermedio) generados.
+         Cada cuádruplo tiene la forma:
+           (OPERACIÓN, ARG1, ARG2, RESULTADO)
+
+  13     Ejecuta el programa fuente directamente.
+         Si el programa usa input(), pedirá valores al usuario.
+         Para detener la ejecución en cualquier momento,
+         presionar Ctrl+C.
+
+  14     Sale del compilador.
+
+
+5. MANEJO DE ERRORES
+─────────────────────
+  El compilador reporta tres tipos de errores antes de
+  mostrar el menú:
+
+  5.1 Errores léxicos
+      Se muestran cuando existe un carácter no reconocido
+      o una constante mal formada.
+      Formato:
+        Línea N: <descripción>  [carácter: 'x']
+
+      Ejemplo:
+        Línea 5: Carácter inesperado '@'  [carácter: '@']
+
+  5.2 Errores sintácticos
+      Se muestran cuando la estructura del programa no sigue
+      la gramática del lenguaje.
+      Formato:
+        Línea N: Se esperaba TOKEN, se encontró TOKEN ('valor')
+
+      Ejemplo:
+        Línea 8: Se esperaba SEMICOLON, se encontró RBRACE ('}')
+
+  5.3 Errores semánticos
+      Se muestran en la opción 11 del menú.
+      Ejemplos:
+        Línea 0: Variable 'x' no declarada
+        Línea 0: Operación '+' no válida entre 'string' y 'int'
+        Línea 0: Posible pérdida de precisión: asignando float a int 'k'
+
+
+6. EJEMPLO DE USO COMPLETO
+────────────────────────────
+
+  Paso 1 — Crear el archivo fuente (ejemplo.pc):
+
+    program suma
+    {
+        int a, b, resultado;
+
+        input(a, b);
+        resultado = a + b;
+        printf("La suma es: ");
+        printf(resultado);
+    }
+
+  Paso 2 — Ejecutar el compilador:
+
+    python -X utf8 compilador.py ejemplo.pc
+
+  Paso 3 — El programa muestra:
+
+    Analizando: ejemplo.pc
+    ✔ Análisis completado sin errores.
+
+    [aparece el menú]
+
+  Paso 4 — Elegir opción 13 para ejecutar:
+
+    EJECUTANDO PROGRAMA
+
+      a: 10
+      b: 25
+    La suma es: 35
+
+    [Programa terminado correctamente]
+
+
+7. ARCHIVOS DE PRUEBA INCLUIDOS
+─────────────────────────────────
+
+  ejemplo1.pc
+    Programa del PDF original. Prueba: do-while, for, if,
+    printf, comentarios anidados, arreglos, múltiples tipos.
+
+  ejemplo2.pc
+    Calculadora. Prueba: input, todos los operadores
+    aritméticos, if con condición !=, constantes reales.
+
+  ejemplo3.pc
+    Prueba avanzada. Prueba: arreglos con índice, switch/case,
+    constantes hexadecimales, constantes reales con exponente,
+    operadores lógicos &&, for con arreglo.
+
+
+8. SALIDAS GENERADAS
+─────────────────────
+  El compilador genera salida exclusivamente por pantalla.
+  No escribe archivos adicionales.
+
+  Salidas posibles:
+    - Mensajes de error (léxico, sintáctico, semántico)
+    - Listas clasificadas de tokens (opciones 1-9)
+    - Árbol sintáctico en texto (opción 10)
+    - Tablas de análisis semántico (opción 11)
+    - Cuádruplos de código intermedio (opción 12)
+    - Resultados de la ejecución del programa (opción 13)
